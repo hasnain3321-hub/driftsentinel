@@ -1,3 +1,5 @@
+import json
+from datetime import datetime, timezone
 import os
 import sqlite3
 from pathlib import Path
@@ -44,9 +46,27 @@ def dashboard():
             "SELECT * FROM incidents ORDER BY id DESC LIMIT 20"
         ).fetchall()
 
+    live = {}
+    with sqlite3.connect(DB) as conn:
+        exists = conn.execute(
+            "SELECT name FROM sqlite_master WHERE name='live_status'"
+        ).fetchone()
+        if exists:
+            row = conn.execute(
+                "SELECT payload FROM live_status WHERE id=1"
+            ).fetchone()
+            if row:
+                live = json.loads(row[0])
+
+    if live:
+        age = (datetime.now(timezone.utc) -
+               datetime.fromisoformat(live["timestamp"])).total_seconds()
+        if age > 20:
+            live = {"sync": "Stale", "health": "Unknown"}
+
     return {
-        "sync": "Pending",
-        "health": "Unknown",
+        "sync": live.get("sync", "Pending"),
+        "health": live.get("health", "Unknown"),
         "incidents": count,
         "mean_recovery": round(avg, 2) if avg is not None else None,
         "timeline": [dict(row) for row in rows]
