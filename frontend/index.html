@@ -52,7 +52,31 @@ footer{padding:25px;text-align:center;color:#64748b}
 </div>
 <div class="panel">
 <h2>Deployment Risk Assessment</h2>
-<p>Risk scoring will become available after GitOps integration.</p>
+
+<div class="grid">
+<div class="card">
+<small>Expected Replicas</small>
+<h2 id="expected">--</h2>
+</div>
+<div class="card">
+<small>Live Replicas</small>
+<h2 id="actual">--</h2>
+</div>
+<div class="card">
+<small>Operational Risk Score</small>
+<h2 id="risk">--</h2>
+</div>
+<div class="card">
+<small>Configuration Drift</small>
+<h2 id="drift">--</h2>
+</div>
+</div>
+<p>Risk score uses predefined operational rules.</p>
+</div>
+<div class="panel">
+<h2>Recovery Analytics</h2>
+<div id="recovery-chart"></div>
+
 </div>
 </main>
 <footer>DriftSentinel v0.1 | GitOps Reliability Platform</footer>
@@ -86,6 +110,38 @@ document.getElementById('connection').textContent='Backend unavailable';
 }
 refresh();
 setInterval(refresh,5000);
+</script>
+
+<script>
+async function intelligence(){
+try{
+const r=await fetch('/api/intelligence');
+const d=await r.json();
+document.getElementById('expected').textContent=d.git_expected_replicas??'--';
+document.getElementById('actual').textContent=d.live_replicas??'--';
+document.getElementById('risk').textContent=d.risk_score==null?'Unknown':d.risk_score+'/100';
+document.getElementById('drift').textContent=d.status!=='Live'?'Unknown':d.drift?'Detected':'No Drift';
+
+const a=await fetch('/api/dashboard');
+const b=await a.json();
+const chart=document.getElementById('recovery-chart');
+chart.replaceChildren();
+
+const items=b.timeline.filter(x=>x.recovery_seconds!=null);
+const max=Math.max(1,...items.map(x=>x.recovery_seconds));
+
+for(const item of items){
+const label=document.createElement('p');
+label.textContent='Incident #'+item.id+' — '+item.recovery_seconds+' seconds';
+const bar=document.createElement('div');
+bar.style.cssText='height:20px;background:#2dd4bf;border-radius:5px;margin-bottom:15px;width:'+
+(item.recovery_seconds/max*100)+'%';
+chart.append(label,bar);
+}
+}catch(e){console.error(e)}
+}
+intelligence();
+setInterval(intelligence,3000);
 </script>
 </body>
 </html>

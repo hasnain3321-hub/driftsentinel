@@ -71,3 +71,43 @@ def dashboard():
         "mean_recovery": round(avg, 2) if avg is not None else None,
         "timeline": [dict(row) for row in rows]
     }
+
+@app.get("/api/intelligence")
+def intelligence():
+    with sqlite3.connect(DB) as conn:
+        row = conn.execute(
+            "SELECT payload FROM live_status WHERE id=1"
+        ).fetchone()
+
+    if not row:
+        return {"status": "Unavailable", "risk_score": None}
+
+    live = json.loads(row[0])
+    age = (datetime.now(timezone.utc) -
+           datetime.fromisoformat(live["timestamp"])).total_seconds()
+
+    if age > 20:
+        return {"status": "Stale", "risk_score": None}
+
+    expected = 1
+    actual = live["replicas"]
+    ready = live["ready"]
+
+    risk = min(100,
+        (40 if actual != expected else 0) +
+        (30 if ready != expected else 0) +
+        (20 if live["sync"] != "Synced" else 0) +
+        (10 if live["health"] != "Healthy" else 0)
+    )
+
+    return {
+        "status": "Live",
+        "git_expected_replicas": expected,
+        "live_replicas": actual,
+        "ready_replicas": ready,
+        "drift": actual != expected,
+        "risk_score": risk,
+        "risk_level": "Low" if risk < 30 else
+                      "Medium" if risk < 60 else "High",
+        "timestamp": live["timestamp"]
+    }
