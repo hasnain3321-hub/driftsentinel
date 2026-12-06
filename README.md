@@ -1,34 +1,76 @@
 # DriftSentinel
 
-Detect. Reconcile. Recover.
+**Detect. Reconcile. Recover.**
 
-## Overview
+A GitOps Reliability Platform for Kubernetes.
 
-DriftSentinel is a GitOps reliability platform designed
-to detect Kubernetes configuration drift, track incidents,
-measure recovery time and verify deployment health.
+## Features
 
-## Planned Features
-
-- GitOps continuous delivery
-- Configuration drift detection
-- Automated reconciliation
-- Incident and recovery timeline
-- Deployment risk scoring
-- Git-based rollback
+- Automatic configuration drift detection
+- Argo CD self-healing
+- Live incident tracking
 - Recovery analytics
+- Rule-based risk scoring
+- Jenkins CI and smoke testing
+- Versioned Kubernetes releases
+- Git-based rollback
+- Non-root container security
+
+## Architecture
+
+    GitHub -> Jenkins -> Docker Build and Test
+                            |
+                     Manual Promotion
+                            |
+    GitOps -> Argo CD -> Kubernetes
+                            |
+                     Live Monitoring
+                            |
+                   FastAPI + SQLite
+                            |
+                   DriftSentinel UI
+
+## Verified Results
+
+| Experiment | Result |
+|---|---|
+| Automatic recovery | 10 seconds |
+| Monitored recovery | 10.55 seconds |
+| Jenkins CI | SUCCESS |
+| Smoke tests | PASS |
+| GitOps deployment | PASS |
+| Git-based rollback | PASS |
 
 ## Technology Stack
 
-- React
-- FastAPI
-- SQLite
-- Docker
-- Kubernetes
-- Argo CD
-- Jenkins
-- GitHub
+Kubernetes, Argo CD, Jenkins, Docker, GitHub,
+FastAPI, SQLite, HTML, CSS and JavaScript.
 
-## Project Status
+## Local Deployment
 
-Under development.
+    docker compose up -d --build
+
+Dashboard: http://localhost:8095
+
+## Live Monitoring
+
+    python3 scripts/monitor.py
+
+Requires the configured Kubernetes cluster
+and Argo CD application.
+
+## GitOps Repository
+
+https://github.com/hasnain3321-hub/driftsentinel-gitops
+
+## Limitations
+
+- Local prototype
+- Polling-based monitoring
+- Fixed replica baseline
+- Manual image promotion
+- Kubernetes database persistence pending
+
+## Author
+
+Syed Muhammad Hasnain Abbas Naqvi
