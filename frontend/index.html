@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DriftSentinel | GitOps Reliability</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080f1c;color:#e2e8f0;font-family:Arial,sans-serif}
+header{padding:25px 5%;border-bottom:1px solid #253348;background:#101a2b}
+h1{color:#2dd4bf;margin:0;font-size:30px}
+small,p{color:#94a3b8}
+main{padding:30px 5%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}
+.card,.panel{background:#111d30;border:1px solid #26364d;border-radius:12px;padding:22px}
+.card h2{font-size:29px;color:#2dd4bf;margin:12px 0}
+.panel{margin-top:22px;overflow:auto}
+.badge{color:#2dd4bf;font-size:13px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:14px;border-bottom:1px solid #26364d}
+button{background:#2dd4bf;border:0;border-radius:6px;padding:12px 18px;cursor:pointer;font-weight:bold}
+footer{padding:25px;text-align:center;color:#64748b}
+</style>
+</head>
+<body>
+<header>
+<h1>◈ DriftSentinel</h1>
+<p>Detect. Reconcile. Recover.</p>
+<span class="badge" id="connection">Connecting...</span>
+</header>
+<main>
+<h2>Infrastructure Reliability Overview</h2>
+<div class="grid">
+<div class="card"><small>Sync Status</small><h2 id="sync">--</h2></div>
+<div class="card"><small>Application Health</small><h2 id="health">--</h2></div>
+<div class="card"><small>Drift Incidents</small><h2 id="incidents">--</h2></div>
+<div class="card"><small>Mean Recovery Time</small><h2 id="recovery">--</h2></div>
+</div>
+<div class="panel">
+<h2>GitOps Delivery Architecture</h2>
+<p>GitHub → Jenkins → Registry → GitOps → Argo CD → Kubernetes</p>
+<small>Integration pending</small>
+</div>
+<div class="panel">
+<h2>Incident & Recovery Timeline</h2>
+<table>
+<thead><tr><th>Incident</th><th>Status</th><th>Recovery</th></tr></thead>
+<tbody id="timeline"></tbody>
+</table>
+<br>
+<button onclick="refresh()">Refresh Metrics</button>
+</div>
+<div class="panel">
+<h2>Deployment Risk Assessment</h2>
+<p>Risk scoring will become available after GitOps integration.</p>
+</div>
+</main>
+<footer>DriftSentinel v0.1 | GitOps Reliability Platform</footer>
+<script>
+async function refresh(){
+try{
+const r=await fetch('/api/dashboard');
+if(!r.ok) throw new Error('API unavailable');
+const d=await r.json();
+document.getElementById('connection').textContent='Backend connected';
+document.getElementById('sync').textContent=d.sync;
+document.getElementById('health').textContent=d.health;
+document.getElementById('incidents').textContent=d.incidents;
+document.getElementById('recovery').textContent=d.mean_recovery===null?'N/A':d.mean_recovery+'s';
+const body=document.getElementById('timeline');
+body.replaceChildren();
+for(const item of d.timeline){
+const row=body.insertRow();
+for(const value of [item.title,item.status,item.recovery_seconds??'Pending']){
+row.insertCell().textContent=value;
+}
+}
+if(!d.timeline.length){
+const cell=body.insertRow().insertCell();
+cell.colSpan=3;
+cell.textContent='No incidents recorded yet.';
+}
+}catch(e){
+document.getElementById('connection').textContent='Backend unavailable';
+}
+}
+refresh();
+setInterval(refresh,5000);
+</script>
+</body>
+</html>

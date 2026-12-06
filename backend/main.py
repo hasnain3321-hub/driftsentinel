@@ -1,0 +1,53 @@
+import os
+import sqlite3
+from pathlib import Path
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+
+app = FastAPI(title="DriftSentinel API", version="0.1.0")
+ROOT = Path(__file__).resolve().parent.parent
+DB = Path(os.getenv("DB_PATH", str(ROOT / "database" / "incidents.db")))
+DB.parent.mkdir(parents=True, exist_ok=True)
+
+with sqlite3.connect(DB) as conn:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            status TEXT NOT NULL,
+            recovery_seconds REAL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+@app.get("/")
+def home():
+    return FileResponse(ROOT / "frontend" / "index.html")
+
+@app.get("/api/health")
+def health():
+    with sqlite3.connect(DB) as conn:
+        conn.execute("SELECT 1")
+    return {"status": "healthy", "database": "connected"}
+
+@app.get("/api/dashboard")
+def dashboard():
+    with sqlite3.connect(DB) as conn:
+        conn.row_factory = sqlite3.Row
+        count = conn.execute(
+            "SELECT COUNT(*) FROM incidents"
+        ).fetchone()[0]
+        avg = conn.execute(
+            "SELECT AVG(recovery_seconds) FROM incidents WHERE status='Recovered'"
+        ).fetchone()[0]
+        rows = conn.execute(
+            "SELECT * FROM incidents ORDER BY id DESC LIMIT 20"
+        ).fetchall()
+
+    return {
+        "sync": "Pending",
+        "health": "Unknown",
+        "incidents": count,
+        "mean_recovery": round(avg, 2) if avg is not None else None,
+        "timeline": [dict(row) for row in rows]
+    }
