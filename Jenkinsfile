@@ -4,7 +4,8 @@ pipeline {
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
-        timeout(time: 15, unit: 'MINUTES')
+        timestamps()
+        timeout(time: 20, unit: 'MINUTES')
     }
 
     stages {
@@ -18,50 +19,69 @@ pipeline {
             steps {
                 sh '''
                     python3 -m py_compile backend/*.py scripts/monitor.py
+                    bash -n scripts/release-version.sh
+                    bash -n scripts/build-release.sh
                     test -s frontend/index.html
                     docker compose config -q
                 '''
             }
         }
 
-        stage('Build') {
+        stage('Release Version') {
             steps {
-                sh 'docker build -t driftsentinel:ci-${BUILD_NUMBER} .'
+                script {
+                    env.RELEASE_VERSION = sh(
+                        script: 'bash scripts/release-version.sh',
+                        returnStdout: true
+                    ).trim()
+
+                    env.RELEASE_IMAGE = "driftsentinel:${env.RELEASE_VERSION}"
+                }
+
+                echo "Release: ${env.RELEASE_IMAGE}"
             }
         }
 
-        stage('Test') {
+        stage('Build and Test') {
+            steps {
+                sh 'bash scripts/build-release.sh'
+            }
+        }
+
+        stage('Release Metadata') {
             steps {
                 sh '''
-                    set -e
-                    NAME="driftsentinel-ci-${BUILD_NUMBER}"
-                    trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+                    mkdir -p release
 
-                    docker run -d --name "$NAME" \
-                      -p 127.0.0.1::8000 \
-                      driftsentinel:ci-${BUILD_NUMBER}
+                    printf '%s\\n' "$RELEASE_VERSION" > release/version.txt
 
-                    PORT=$(docker port "$NAME" 8000/tcp | head -1 | cut -d: -f2)
+                    printf '%s\\n' "$RELEASE_IMAGE" > release/image.txt
 
-                    for i in $(seq 1 30); do
-                        if curl -fsS "http://127.0.0.1:$PORT/api/health"; then
-                            break
-                        fi
-                        sleep 2
-                    done
+                    git rev-parse HEAD > release/commit.txt
 
-                    bash scripts/smoke-test.sh "http://127.0.0.1:$PORT"
+                    docker image inspect "$RELEASE_IMAGE" \
+                      --format '{{.Id}}' > release/image-id.txt
+
+                    date -u > release/build-time.txt
+
+                    cat release/*.txt
                 '''
+
+                archiveArtifacts(
+                    artifacts: 'release/*.txt',
+                    fingerprint: true
+                )
             }
         }
     }
 
     post {
         success {
-            echo 'DriftSentinel CI validation successful'
+            echo 'DRIFTSENTINEL RELEASE VALIDATION PASSED'
         }
+
         failure {
-            echo 'Release validation failed'
+            echo 'RELEASE BLOCKED: VALIDATION FAILED'
         }
     }
 }
